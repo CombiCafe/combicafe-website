@@ -572,21 +572,15 @@
     markFields();
     var editing = false;
     var dirty = false;
-    var titles = {
-      "index.html": "Home",
-      "coffee.html": "Coffee",
-      "thrift.html": "Thrift",
-      "studio-rental.html": "Studio",
-      "about.html": "About"
-    };
+    var tools = document.querySelector(".nav-tools");
+    if (!tools) return;
 
     var bar = document.createElement("div");
-    bar.className = "edit-bar";
+    bar.className = "edit-tools";
     bar.id = "edit-bar";
     bar.dataset.state = "live";
-    bar.innerHTML = '<button type="button" class="edit-switch" id="edit-toggle" aria-pressed="false"><span class="edit-switch-knob" aria-hidden="true"></span>Edit</button><span class="edit-status">Live</span><p class="edit-bar-note"></p><div class="edit-bar-actions"><button type="button" class="btn btn-primary" id="edit-save" hidden>Save</button><button type="button" class="btn btn-ghost" id="edit-logout">Log out</button></div>';
-    document.body.appendChild(bar);
-    document.body.classList.add("has-editor");
+    bar.innerHTML = '<button type="button" class="edit-switch" id="edit-toggle" aria-pressed="false"><span class="edit-switch-knob" aria-hidden="true"></span><span class="edit-switch-label">Edit</span></button><span class="edit-status">Live</span><button type="button" class="btn btn-primary" id="edit-save" hidden>Save</button><button type="button" class="edit-out" id="edit-logout">Log out</button>';
+    tools.insertBefore(bar, tools.firstChild);
 
     var pop = document.createElement("div");
     pop.className = "edit-pop";
@@ -617,15 +611,10 @@
       popLibrary.appendChild(option);
     });
 
-    function note(message) {
-      bar.querySelector(".edit-bar-note").textContent = message || "";
-    }
-
-    function setStatus(state, message) {
+    function setStatus(state, label) {
       bar.dataset.state = state;
       var labels = { live: "Live", editing: "Editing", unsaved: "Unsaved", saved: "Saved" };
-      bar.querySelector(".edit-status").textContent = labels[state] || "Live";
-      note(message || "");
+      bar.querySelector(".edit-status").textContent = label || labels[state] || "Live";
     }
 
     function closePop() {
@@ -636,7 +625,7 @@
 
     function markDirty() {
       dirty = true;
-      setStatus("unsaved", pageLang() === "es" ? "Spanish changes are not saved yet." : "English changes are not saved yet.");
+      setStatus("unsaved");
       bar.querySelector("#edit-save").hidden = false;
     }
 
@@ -645,7 +634,7 @@
       document.body.classList.toggle("is-editing", next);
       var toggle = bar.querySelector("#edit-toggle");
       toggle.setAttribute("aria-pressed", String(next));
-      toggle.lastChild.textContent = next ? "Editing" : "Edit";
+      toggle.querySelector(".edit-switch-label").textContent = next ? "Editing" : "Edit";
       document.querySelectorAll("[data-edit-key]").forEach(function (el) {
         if (!el.children.length) el.contentEditable = next ? "plaintext-only" : "false";
       });
@@ -657,8 +646,7 @@
       }
       closePop();
       bar.querySelector("#edit-save").hidden = true;
-      if (next) setStatus("editing", "Click any outlined words or photo.");
-      else setStatus("live", "");
+      setStatus(next ? "editing" : "live");
     }
 
     bar.querySelector("#edit-toggle").addEventListener("click", function () {
@@ -690,7 +678,7 @@
           if (el.dataset.baseEs) el.dataset.es = el.dataset.baseEs;
         });
         window.setTimeout(function () {
-          if (editing && !dirty) setStatus("editing", "Click any outlined words or photo.");
+          if (editing && !dirty) setStatus("editing");
         }, 0);
       }, true);
     }
@@ -745,7 +733,7 @@
       var file = popFile.files && popFile.files[0];
       popFile.value = "";
       if (!file || !activeImage) return;
-      note("Uploading…");
+      setStatus("unsaved", "Uploading");
       fetch("/api/upload", {
         method: "POST",
         headers: {
@@ -759,11 +747,11 @@
           if (!result.ok) throw new Error(result.body.error || "Upload failed.");
           setImageSrc(activeImage, result.body.url);
           markDirty();
-          setStatus("unsaved", "Photo added. Save to keep it.");
+          setStatus("unsaved");
           closePop();
         })
-        .catch(function (error) {
-          note(error.message);
+        .catch(function () {
+          setStatus("unsaved", "Try again");
         });
     });
 
@@ -793,7 +781,7 @@
         if (strip) payload.strip = strip;
         if (cards) payload.cards = cards;
       }
-      setStatus("editing", "Saving…");
+      setStatus("editing", "Saving");
       fetch("/api/site-content", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -804,10 +792,11 @@
           if (!result.ok) throw new Error(result.body.error || "Could not save.");
           dirty = false;
           bar.querySelector("#edit-save").hidden = true;
-          setStatus("saved", "This page is updated.");
+          setStatus("saved");
         })
-        .catch(function (error) {
-          setStatus("unsaved", error.message);
+        .catch(function () {
+          setStatus("unsaved", "Try again");
+          bar.querySelector("#edit-save").hidden = false;
         });
     });
 

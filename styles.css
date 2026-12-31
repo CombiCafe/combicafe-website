@@ -2315,35 +2315,26 @@ figcaption {
   }
 }
 
-/* On-page editor. Only visible after the owner unlocks with a PIN. */
+/* On-page editor. Sits in the header, and only after the owner unlocks with a PIN. */
 
-.edit-bar {
-  position: fixed;
-  z-index: 70;
-  top: 0;
-  left: 0;
-  right: 0;
+.edit-tools {
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-height: 52px;
-  padding: 8px 16px;
-  background: var(--paper);
-  color: var(--ink);
-  border-bottom: 1px solid var(--line);
+  gap: 8px;
 }
 
-.edit-switch {
+.edit-switch,
+.edit-out {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 36px;
-  padding: 4px 12px 4px 4px;
-  border: 1.5px solid var(--ink);
+  height: 42px;
+  padding: 0 12px 0 6px;
+  border: 1px solid var(--line);
   border-radius: 999px;
   background: transparent;
-  color: inherit;
-  font: 600 0.92rem/1 var(--font-sans);
+  color: var(--ink);
+  font: 600 0.82rem/1 var(--font-sans);
   cursor: pointer;
 }
 
@@ -2354,17 +2345,37 @@ figcaption {
   background: var(--ink);
 }
 
-body.is-editing .edit-bar {
-  background: var(--ink);
-  color: var(--cream);
-  border-bottom-color: var(--ink);
+.edit-status {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.edit-tools[data-state="editing"] .edit-status {
+  color: var(--red-deep);
+}
+
+.edit-tools[data-state="unsaved"] .edit-status {
+  color: var(--red);
+}
+
+.edit-tools[data-state="saved"] .edit-status {
+  color: #3f6b32;
+}
+
+.edit-out {
+  padding: 0 12px;
+  border: 0;
+  color: var(--ink-soft);
 }
 
 body.is-editing .edit-switch {
   flex-direction: row-reverse;
-  padding: 4px 4px 4px 12px;
-  border-color: var(--cream);
+  padding: 0 6px 0 12px;
   background: var(--red);
+  border-color: var(--ink);
   color: var(--paper);
 }
 
@@ -2372,56 +2383,52 @@ body.is-editing .edit-switch-knob {
   background: var(--paper);
 }
 
-.edit-status {
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+body.is-editing .edit-status,
+body.is-editing .edit-out {
+  color: var(--ink);
 }
 
-.edit-bar[data-state="saved"] .edit-status {
-  color: #d7e3c8;
-}
-
-.edit-bar[data-state="unsaved"] .edit-status {
-  color: #f0b3a8;
-}
-
-.edit-bar-note {
-  margin: 0;
-  color: inherit;
-  opacity: 0.75;
-  font-size: 0.85rem;
-}
-
-.edit-bar-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-}
-
-.edit-bar .btn {
-  min-height: 36px;
+.edit-tools .btn {
+  min-height: 42px;
   padding: 8px 16px;
   box-shadow: none;
 }
 
-body.is-editing .edit-bar .btn-ghost {
-  border-color: rgba(247, 241, 228, 0.45);
+.home .site-header:not(.is-scrolled):not(.menu-open) .edit-switch,
+.home .site-header:not(.is-scrolled):not(.menu-open) .edit-out {
+  border-color: rgba(247, 241, 228, 0.5);
   color: var(--cream);
 }
 
-body.has-editor .site-header {
-  top: 52px;
+.home .site-header:not(.is-scrolled):not(.menu-open) .edit-switch-knob {
+  background: var(--cream);
 }
 
-body.has-editor.home .hero {
-  padding-top: 156px;
+.home .site-header:not(.is-scrolled):not(.menu-open) .edit-status {
+  color: var(--cream);
 }
 
-body.has-editor:not(.home) {
-  padding-top: 52px;
+body.is-editing .site-header,
+body.is-editing.home .site-header {
+  background: rgba(247, 241, 228, 0.96);
+  border-bottom-color: var(--line);
+  -webkit-backdrop-filter: saturate(1.2) blur(10px);
+  backdrop-filter: saturate(1.2) blur(10px);
+}
+
+body.is-editing.home .site-header .brand,
+body.is-editing.home .site-header .brand:hover,
+body.is-editing.home .site-header .lang-toggle {
+  color: var(--ink);
+}
+
+body.is-editing.home .site-header .lang-toggle,
+body.is-editing.home .site-header .nav-toggle {
+  border-color: var(--line);
+}
+
+body.is-editing.home .site-header .nav-toggle-bar {
+  background: var(--ink);
 }
 
 body.is-editing [data-edit-key],
@@ -2457,10 +2464,9 @@ body.is-editing [data-rotator] img {
   display: none;
   position: fixed;
   z-index: 71;
-  top: 64px;
+  top: 76px;
   right: 16px;
-  left: auto;
-  width: min(320px, calc(100% - 32px));
+  width: min(280px, calc(100% - 32px));
   gap: 8px;
   padding: 14px;
   background: var(--paper);
@@ -2489,8 +2495,14 @@ body.is-editing [data-rotator] img {
   color: var(--ink-soft);
 }
 
-@media (max-width: 640px) {
-  .edit-bar-note {
+@media (max-width: 720px) {
+  .edit-out,
+  .edit-status {
     display: none;
+  }
+
+  .edit-tools[data-state="unsaved"] .edit-status,
+  .edit-tools[data-state="saved"] .edit-status {
+    display: inline;
   }
 }
