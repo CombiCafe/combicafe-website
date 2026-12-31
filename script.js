@@ -467,7 +467,8 @@
     var nodes = document.querySelectorAll("main h1, main h2, main h3, main p, main li, main figcaption, main dt, main dd, main small, main span, main a.btn, main a.text-link, main button.eyebrow");
     var index = 0;
     Array.prototype.forEach.call(nodes, function (el) {
-      if (el.closest("form, .strip-list, .edit-bar, .edit-pop")) return;
+      if (el.closest("form, .strip-list, .edit-bar, .edit-pop, [data-no-edit]")) return;
+      if (el.hasAttribute("data-no-edit")) return;
       if (!ownText(el) && !el.dataset.baseEn) return;
       if (!el.dataset.editKey) {
         el.dataset.editKey = "t" + index;
