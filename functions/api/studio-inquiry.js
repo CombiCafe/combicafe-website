@@ -81,10 +81,13 @@ export async function onRequestPost(context) {
                 <tr><td style="padding:8px 0;color:#666;vertical-align:top;">Occasion</td><td style="padding:8px 0;white-space:pre-wrap;">${escapeHtml(occasion || "—")}</td></tr>
               </table>
 
-              <p style="margin:28px 0 16px;text-align:center;">
-                <a href="${calendar.googleUrl}" target="_blank" style="display:inline-block;background:#aa1110;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:8px;font-size:15px;font-weight:500;">Add to calendar</a>
+              <p style="margin:28px 0 12px;text-align:center;">
+                <a href="${calendar.googleUrl}" target="_blank" style="display:inline-block;background:#aa1110;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-size:15px;font-weight:500;margin:4px;">Add to Google Calendar</a>
               </p>
-              <p style="margin:0;font-size:13px;color:#888;text-align:center;">Or open the attached .ics file (works with Apple Calendar, Outlook, and others).</p>
+              <p style="margin:0 0 8px;font-size:14px;color:#444;text-align:center;">
+                <strong>iPhone / Apple Calendar or Android:</strong> tap the attached <em>studio-booking.ics</em> file below.
+              </p>
+              <p style="margin:0;font-size:13px;color:#888;text-align:center;">The .ics file opens Apple Calendar on iOS and the default calendar app on Android.</p>
 
               <p style="margin:28px 0 0;font-size:14px;color:#666;">Reply directly to this email to reach the customer.</p>
             </td>
