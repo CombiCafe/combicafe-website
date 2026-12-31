@@ -1,0 +1,177 @@
+.admin-body {
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.admin-shell {
+  width: min(880px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 28px 0 72px;
+}
+
+.admin-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: end;
+  margin-bottom: 22px;
+}
+
+.admin-top h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 2.4rem;
+  font-weight: 500;
+}
+
+.admin-top-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-card {
+  background: var(--paper);
+  border-radius: var(--radius);
+  padding: 22px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow);
+}
+
+.admin-card h2 {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 500;
+}
+
+.admin-card p,
+.admin-card li {
+  color: var(--ink-soft);
+}
+
+.admin-card ol {
+  padding-left: 1.2rem;
+}
+
+.admin-note {
+  min-height: 1.2em;
+  margin: 12px 0 0;
+  color: var(--ink-soft);
+}
+
+.admin-note.is-bad {
+  color: var(--red-deep);
+}
+
+#pin-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+  margin-top: 16px;
+}
+
+#pin-form[hidden] {
+  display: none;
+}
+
+#pin {
+  font: 600 1.4rem/1 var(--font-sans);
+  letter-spacing: 0.28em;
+  width: 180px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.line-row,
+.photo-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.line-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  font: 400 0.95rem/1.3 var(--font-sans);
+  background: #fff;
+}
+
+.icon-btn {
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 10px;
+  min-width: 36px;
+  height: 36px;
+  cursor: pointer;
+  font: 600 0.95rem/1 var(--font-sans);
+}
+
+.photo-group {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.photo-group h3 {
+  margin: 0 0 10px;
+  font-size: 1rem;
+}
+
+.thumb {
+  width: 54px;
+  height: 68px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--sand);
+}
+
+.photo-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.photo-tools select,
+.photo-tools input[type="file"] {
+  font: 400 0.9rem/1.2 var(--font-sans);
+}
+
+.admin-savebar {
+  position: sticky;
+  bottom: 12px;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  background: var(--paper);
+  border-radius: 16px;
+  padding: 12px;
+  box-shadow: var(--shadow);
+}
+
+.admin-savebar .admin-note {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .admin-top {
+    flex-direction: column;
+    align-items: start;
+  }
+
+  .line-row {
+    flex-wrap: wrap;
+  }
+
+  .line-row input {
+    flex-basis: calc(50% - 8px);
+  }
+}
