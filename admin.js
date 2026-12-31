@@ -1,23 +1,16 @@
 (function () {
   "use strict";
 
-  var loginCard = document.getElementById("login-card");
-  var editor = document.getElementById("editor");
   var loginNote = document.getElementById("login-note");
   var pinForm = document.getElementById("pin-form");
-  var logoutBtn = document.getElementById("logout");
 
   function note(message, bad) {
     loginNote.textContent = message || "";
     loginNote.classList.toggle("is-bad", !!bad);
   }
 
-  function showEditor(ready) {
-    loginCard.hidden = true;
-    editor.hidden = false;
-    logoutBtn.hidden = false;
-    var setup = document.getElementById("setup-note");
-    if (setup) setup.hidden = ready !== false;
+  function enterSite() {
+    window.location.replace("index.html#edit");
   }
 
   document.getElementById("send-pin").addEventListener("click", function () {
@@ -46,25 +39,24 @@
       .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
       .then(function (result) {
         if (!result.ok) throw new Error(result.data.error || "That PIN did not work.");
-        return fetch("/api/site-content", { cache: "no-store" }).then(function (res) { return res.json(); });
+        enterSite();
       })
-      .then(function (data) { showEditor(data.ready); })
       .catch(function (error) { note(error.message, true); });
   });
 
-  logoutBtn.addEventListener("click", function () {
-    fetch("/api/admin/session", { method: "DELETE" }).finally(function () {
-      window.location.reload();
+  var logoutBtn = document.getElementById("logout");
+  if (logoutBtn) {
+    logoutBtn.addEventListener("click", function () {
+      fetch("/api/admin/session", { method: "DELETE" }).finally(function () {
+        window.location.reload();
+      });
     });
-  });
+  }
 
   fetch("/api/admin/session", { cache: "no-store" })
     .then(function (res) { return res.json(); })
     .then(function (data) {
-      if (!data.ok) return;
-      return fetch("/api/site-content", { cache: "no-store" })
-        .then(function (res) { return res.json(); })
-        .then(function (content) { showEditor(content.ready); });
+      if (data.ok) enterSite();
     })
     .catch(function () {});
 })();

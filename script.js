@@ -583,13 +583,13 @@
     var bar = document.createElement("div");
     bar.className = "edit-bar";
     bar.id = "edit-bar";
-    bar.innerHTML = '<div><strong class="edit-bar-title"></strong><p class="edit-bar-note"></p></div><div class="edit-bar-actions"><button type="button" class="btn btn-primary" id="edit-toggle">Edit this page</button><button type="button" class="btn btn-ghost" id="edit-save" hidden>Save</button><a class="btn btn-ghost" href="admin.html">All pages</a></div>';
+    bar.dataset.state = "live";
+    bar.innerHTML = '<button type="button" class="edit-switch" id="edit-toggle" aria-pressed="false"><span class="edit-switch-knob" aria-hidden="true"></span>Edit</button><span class="edit-status">Live</span><p class="edit-bar-note"></p><div class="edit-bar-actions"><button type="button" class="btn btn-primary" id="edit-save" hidden>Save</button><button type="button" class="btn btn-ghost" id="edit-logout">Log out</button></div>';
     document.body.appendChild(bar);
-    bar.querySelector(".edit-bar-title").textContent = titles[pageId()] || "This page";
+    document.body.classList.add("has-editor");
 
     var pop = document.createElement("div");
     pop.className = "edit-pop";
-    pop.hidden = true;
     pop.innerHTML = '<p class="edit-pop-label"></p><input type="text" id="edit-pop-text" maxlength="600"><label class="edit-pop-file">Upload a photo<input type="file" id="edit-pop-file" accept="image/jpeg,image/png,image/webp,image/gif"></label><select id="edit-pop-library" aria-label="Choose an existing photo"></select>';
     document.body.appendChild(pop);
     var popText = pop.querySelector("#edit-pop-text");
@@ -621,17 +621,31 @@
       bar.querySelector(".edit-bar-note").textContent = message || "";
     }
 
-    function langNote() {
-      note(pageLang() === "es"
-        ? "Editing Spanish. Switch to English to change the English words."
-        : "Editing English. Tap Español to change the Spanish words.");
+    function setStatus(state, message) {
+      bar.dataset.state = state;
+      var labels = { live: "Live", editing: "Editing", unsaved: "Unsaved", saved: "Saved" };
+      bar.querySelector(".edit-status").textContent = labels[state] || "Live";
+      note(message || "");
+    }
+
+    function closePop() {
+      pop.classList.remove("is-open");
+      activeField = null;
+      activeImage = null;
+    }
+
+    function markDirty() {
+      dirty = true;
+      setStatus("unsaved", pageLang() === "es" ? "Spanish changes are not saved yet." : "English changes are not saved yet.");
+      bar.querySelector("#edit-save").hidden = false;
     }
 
     function setEditing(next) {
       editing = next;
       document.body.classList.toggle("is-editing", next);
-      bar.querySelector("#edit-toggle").textContent = next ? "Done" : "Edit this page";
-      bar.querySelector("#edit-save").hidden = !next;
+      var toggle = bar.querySelector("#edit-toggle");
+      toggle.setAttribute("aria-pressed", String(next));
+      toggle.lastChild.textContent = next ? "Editing" : "Edit";
       document.querySelectorAll("[data-edit-key]").forEach(function (el) {
         if (!el.children.length) el.contentEditable = next ? "plaintext-only" : "false";
       });
@@ -641,9 +655,10 @@
           li.contentEditable = next ? "plaintext-only" : "false";
         });
       }
-      pop.hidden = true;
-      if (next) langNote();
-      else note("");
+      closePop();
+      bar.querySelector("#edit-save").hidden = true;
+      if (next) setStatus("editing", "Click any outlined words or photo.");
+      else setStatus("live", "");
     }
 
     bar.querySelector("#edit-toggle").addEventListener("click", function () {
@@ -658,12 +673,12 @@
       var stripItem = event.target.closest(".strip-list li");
       if (field) {
         snapshot(field);
-        dirty = true;
+        markDirty();
       }
       if (stripItem) {
         snapshot(stripItem);
         syncStripTwin(stripItem);
-        dirty = true;
+        markDirty();
       }
     });
 
@@ -675,7 +690,7 @@
           if (el.dataset.baseEs) el.dataset.es = el.dataset.baseEs;
         });
         window.setTimeout(function () {
-          if (editing) langNote();
+          if (editing && !dirty) setStatus("editing", "Click any outlined words or photo.");
         }, 0);
       }, true);
     }
@@ -693,22 +708,22 @@
         popFile.parentElement.hidden = false;
         popLibrary.hidden = false;
         popLibrary.value = "";
-        pop.hidden = false;
+        pop.classList.add("is-open");
         return;
       }
       var field = event.target.closest("[data-edit-key]");
       if (field && field.children.length) {
         activeField = field;
         activeImage = null;
-        popLabel.textContent = pageLang() === "es" ? "Spanish text" : "English text";
+        popLabel.textContent = pageLang() === "es" ? "Spanish" : "English";
         popText.hidden = false;
         popText.value = ownText(field);
         popFile.parentElement.hidden = true;
         popLibrary.hidden = true;
-        pop.hidden = false;
+        pop.classList.add("is-open");
         popText.focus();
       } else {
-        pop.hidden = true;
+        closePop();
       }
     }, true);
 
@@ -716,14 +731,14 @@
       if (!activeField) return;
       setOwnText(activeField, popText.value);
       snapshot(activeField);
-      dirty = true;
+      markDirty();
     });
 
     popLibrary.addEventListener("change", function () {
       if (!activeImage || !popLibrary.value) return;
       setImageSrc(activeImage, popLibrary.value);
-      dirty = true;
-      pop.hidden = true;
+      markDirty();
+      closePop();
     });
 
     popFile.addEventListener("change", function () {
@@ -743,13 +758,19 @@
         .then(function (result) {
           if (!result.ok) throw new Error(result.body.error || "Upload failed.");
           setImageSrc(activeImage, result.body.url);
-          dirty = true;
-          note("Photo added. Save to keep it.");
-          pop.hidden = true;
+          markDirty();
+          setStatus("unsaved", "Photo added. Save to keep it.");
+          closePop();
         })
         .catch(function (error) {
           note(error.message);
         });
+    });
+
+    bar.querySelector("#edit-logout").addEventListener("click", function () {
+      fetch("/api/admin/session", { method: "DELETE" }).finally(function () {
+        window.location.reload();
+      });
     });
 
     bar.querySelector("#edit-save").addEventListener("click", function () {
@@ -772,7 +793,7 @@
         if (strip) payload.strip = strip;
         if (cards) payload.cards = cards;
       }
-      note("Saving…");
+      setStatus("editing", "Saving…");
       fetch("/api/site-content", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -782,12 +803,15 @@
         .then(function (result) {
           if (!result.ok) throw new Error(result.body.error || "Could not save.");
           dirty = false;
-          note("Saved. This page is updated.");
+          bar.querySelector("#edit-save").hidden = true;
+          setStatus("saved", "This page is updated.");
         })
         .catch(function (error) {
-          note(error.message);
+          setStatus("unsaved", error.message);
         });
     });
+
+    if (pageId() === "index.html" && location.hash === "#edit") setEditing(true);
   }
 
   /* ---------- Footer year ---------- */
