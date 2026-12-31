@@ -1097,13 +1097,16 @@ figcaption {
 }
 
 .price-list li span:first-child {
+  min-width: 0;
   font-weight: 500;
 }
 
 .price-list li span:last-child {
+  flex: none;
   font-weight: 600;
   color: var(--red-deep);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .tick-list {
@@ -1915,14 +1918,16 @@ figcaption {
 
 .tab-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: 1fr;
+  gap: 16px;
 }
 
 .tab-card {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  min-width: 0;
+  overflow: hidden;
   padding: 10px 10px 16px;
   background: var(--paper);
   border: 1px solid var(--line);
@@ -2181,6 +2186,18 @@ figcaption {
 }
 
 /* ---------- Full menu (Coffee page) ---------- */
+
+.menu-board {
+  margin: 0 0 28px;
+}
+
+.menu-board img {
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
 
 .menu-grid {
   display: grid;
