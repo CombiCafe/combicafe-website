@@ -432,6 +432,8 @@
   ];
 
   function pageId() {
+    var marked = document.body && document.body.dataset.page;
+    if (marked) return marked;
     var part = location.pathname.split("/").filter(Boolean).pop() || "index.html";
     if (part.indexOf(".") === -1) return part === "index" ? "index.html" : part + ".html";
     return part;

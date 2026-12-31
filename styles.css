@@ -39,6 +39,7 @@ html {
 
 body {
   margin: 0;
+  overflow-x: clip;
   background-color: var(--cream);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -1039,6 +1040,7 @@ figcaption {
   display: flex;
   justify-content: space-between;
   gap: 16px;
+  min-width: 0;
   padding: 12px 0;
   border-bottom: 1px solid rgba(247, 241, 228, 0.18);
   font-size: 0.95rem;
@@ -1049,6 +1051,8 @@ figcaption {
 }
 
 .hours-list dt {
+  min-width: 0;
+  overflow-wrap: break-word;
   color: rgba(247, 241, 228, 0.72);
 }
 
@@ -2197,6 +2201,18 @@ figcaption {
   border-radius: 16px;
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
+}
+
+.menu-grid > *,
+.menu-panels > *,
+.split > *,
+.band-dark > *,
+.tab-grid > *,
+.photo-grid > *,
+.pair-grid > *,
+.footer-grid > *,
+.inquiry-grid > * {
+  min-width: 0;
 }
 
 .menu-grid {
