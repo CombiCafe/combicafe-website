@@ -442,6 +442,7 @@
       date: String(data.get("date") || ""),
       hours: Number(data.get("hours") || 0),
       project: String(data.get("project") || ""),
+      occasion: String(data.get("occasion") || "").trim(),
       company: String(data.get("company") || "")
     };
   }

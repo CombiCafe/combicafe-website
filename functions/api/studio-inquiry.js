@@ -11,7 +11,7 @@ export async function onRequestPost(context) {
     return Response.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  const { name, email, phone, date, hours, project, company } = body;
+  const { name, email, phone, date, hours, project, occasion, company } = body;
 
   if (company) {
     return Response.json({ ok: true });
@@ -39,6 +39,7 @@ export async function onRequestPost(context) {
     `Preferred date: ${date}`,
     `Hours needed: ${hours}`,
     `Project type: ${project}`,
+    `Occasion: ${occasion || "—"}`,
     "",
     "Reply directly to this email to reach the customer.",
   ].join("\n");
@@ -72,7 +73,8 @@ export async function onRequestPost(context) {
                 <tr><td style="padding:8px 0;border-bottom:1px solid #eee;color:#666;">Phone</td><td style="padding:8px 0;border-bottom:1px solid #eee;">${escapeHtml(phone || "—")}</td></tr>
                 <tr><td style="padding:8px 0;border-bottom:1px solid #eee;color:#666;">Preferred date</td><td style="padding:8px 0;border-bottom:1px solid #eee;">${escapeHtml(date)}</td></tr>
                 <tr><td style="padding:8px 0;border-bottom:1px solid #eee;color:#666;">Hours needed</td><td style="padding:8px 0;border-bottom:1px solid #eee;">${escapeHtml(String(hours))}</td></tr>
-                <tr><td style="padding:8px 0;color:#666;">Project type</td><td style="padding:8px 0;">${escapeHtml(project)}</td></tr>
+                <tr><td style="padding:8px 0;border-bottom:1px solid #eee;color:#666;">Project type</td><td style="padding:8px 0;border-bottom:1px solid #eee;">${escapeHtml(project)}</td></tr>
+                <tr><td style="padding:8px 0;color:#666;vertical-align:top;">Occasion</td><td style="padding:8px 0;white-space:pre-wrap;">${escapeHtml(occasion || "—")}</td></tr>
               </table>
 
               <p style="margin:28px 0 0;font-size:14px;color:#666;">Reply directly to this email to reach the customer.</p>
