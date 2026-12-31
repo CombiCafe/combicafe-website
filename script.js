@@ -251,7 +251,9 @@
         var es = item.es || en;
         li.textContent = en;
         li.dataset.en = en;
-        if (es && es !== en) li.dataset.es = es;
+        li.dataset.baseEn = en;
+        li.dataset.baseEs = es || en;
+        if (es) li.dataset.es = es;
         if (lang === "es" && es) li.textContent = es;
         ul.appendChild(li);
       });
@@ -321,12 +323,15 @@
   fetch("/api/site-content", { cache: "no-store", signal: contentController.signal })
     .then(function (res) { return res.ok ? res.json() : null; })
     .then(function (data) {
+      window.__siteBundle = data;
       if (data && data.content) applySiteContent(data.content);
+      applyPageEdits(data && data.content);
     })
     .catch(function () {})
     .then(function () {
       window.clearTimeout(contentTimer);
       startRotators();
+      setupPageEditor(window.__siteBundle || null);
     });
 
   var factBox = document.querySelector("[data-facts]");
@@ -401,6 +406,387 @@
         setMapMenu(false);
         mapBtn.focus();
       }
+    });
+  }
+
+  /* ---------- On-page editor ---------- */
+
+  var LIBRARY = [
+    ["images/coffee.webp", "Latte"],
+    ["images/matcha.webp", "Matcha"],
+    ["images/espresso-shot.webp", "Espresso"],
+    ["images/cafe-de-olla.webp", "Cafe de olla"],
+    ["images/beans-bag.webp", "Coffee bag"],
+    ["images/racks.webp", "Racks"],
+    ["images/thrift.webp", "Thrift"],
+    ["images/market-crowd.webp", "Market crowd"],
+    ["images/market-van.webp", "Market van"],
+    ["images/market-dj.webp", "Live music"],
+    ["images/studio.webp", "Studio"],
+    ["images/studio-set.webp", "Studio set"],
+    ["images/studio-cover.webp", "Studio room"],
+    ["images/maria.webp", "Maria"],
+    ["images/hero.webp", "Window table"],
+    ["images/hero-storefront.webp", "Storefront"],
+    ["images/events-cover.webp", "Market"]
+  ];
+
+  function pageId() {
+    var name = location.pathname.split("/").filter(Boolean).pop() || "index.html";
+    if (name.indexOf(".") === -1) return "index.html";
+    return name;
+  }
+
+  function pageLang() {
+    return document.documentElement.lang === "es" ? "es" : "en";
+  }
+
+  function ownText(el) {
+    var text = "";
+    for (var i = 0; i < el.childNodes.length; i++) {
+      if (el.childNodes[i].nodeType === 3) text += el.childNodes[i].textContent;
+    }
+    return text.replace(/\s+/g, " ").trim();
+  }
+
+  function setOwnText(el, value) {
+    var node = null;
+    for (var i = 0; i < el.childNodes.length; i++) {
+      if (el.childNodes[i].nodeType === 3 && el.childNodes[i].textContent.trim()) {
+        node = el.childNodes[i];
+        break;
+      }
+    }
+    if (node) node.textContent = value;
+    else if (!el.children.length) el.textContent = value;
+  }
+
+  function markFields() {
+    var nodes = document.querySelectorAll("main h1, main h2, main h3, main p, main li, main figcaption, main dt, main dd, main small, main span, main a.btn, main a.text-link, main button.eyebrow");
+    var index = 0;
+    Array.prototype.forEach.call(nodes, function (el) {
+      if (el.closest("form, .strip-list, .edit-bar, .edit-pop")) return;
+      if (!ownText(el) && !el.dataset.baseEn) return;
+      if (!el.dataset.editKey) {
+        el.dataset.editKey = "t" + index;
+        el.dataset.baseEn = el.dataset.en || ownText(el);
+        el.dataset.baseEs = el.dataset.es || "";
+      }
+      index += 1;
+    });
+    var imageIndex = 0;
+    document.querySelectorAll("main img").forEach(function (img) {
+      if (img.closest(".tab-grid")) return;
+      if (!img.dataset.imgKey) img.dataset.imgKey = "i" + imageIndex;
+      imageIndex += 1;
+    });
+  }
+
+  function applyPageEdits(content) {
+    markFields();
+    if (!content || !content.pages) return;
+    var page = content.pages[pageId()];
+    if (!page) return;
+    document.querySelectorAll("[data-edit-key]").forEach(function (el) {
+      var saved = page.texts && page.texts[el.dataset.editKey];
+      if (!saved) return;
+      el.dataset.baseEn = saved.en || "";
+      el.dataset.baseEs = saved.es || "";
+      if (saved.en) el.dataset.en = saved.en;
+      if (saved.es) el.dataset.es = saved.es;
+      setOwnText(el, pageLang() === "es" && saved.es ? saved.es : (saved.en || saved.es));
+    });
+    document.querySelectorAll("[data-img-key]").forEach(function (img) {
+      var src = page.images && page.images[img.dataset.imgKey];
+      if (src) setImageSrc(img, src);
+    });
+  }
+
+  function setImageSrc(img, src) {
+    img.setAttribute("src", src);
+    var picture = img.closest("picture");
+    if (!picture) return;
+    picture.querySelectorAll("source").forEach(function (source) {
+      source.setAttribute("srcset", src);
+    });
+  }
+
+  function snapshot(el) {
+    var value = ownText(el) || el.textContent.replace(/\s+/g, " ").trim();
+    if (!value) return;
+    if (pageLang() === "es") el.dataset.baseEs = value;
+    else el.dataset.baseEn = value;
+  }
+
+  function syncStripTwin(li) {
+    var lists = document.querySelectorAll(".strip-list");
+    if (!lists.length || li.parentElement !== lists[0]) return;
+    var index = Array.prototype.indexOf.call(lists[0].children, li);
+    var twin = lists[1] && lists[1].children[index];
+    if (!twin) return;
+    twin.textContent = li.textContent;
+    twin.dataset.baseEn = li.dataset.baseEn || "";
+    twin.dataset.baseEs = li.dataset.baseEs || "";
+    twin.dataset.en = li.dataset.baseEn || twin.dataset.en || "";
+    if (li.dataset.baseEs) twin.dataset.es = li.dataset.baseEs;
+  }
+
+  function readStrip() {
+    var list = document.querySelector(".strip-list");
+    if (!list) return null;
+    return Array.prototype.map.call(list.children, function (li) {
+      snapshot(li);
+      return {
+        en: li.dataset.baseEn || li.textContent.trim(),
+        es: li.dataset.baseEs || li.dataset.baseEn || li.textContent.trim()
+      };
+    });
+  }
+
+  function readCards() {
+    var order = ["coffee", "thrift", "studio", "about"];
+    var figures = document.querySelectorAll(".tab-grid [data-rotator]");
+    if (!figures.length) return null;
+    var cards = {};
+    order.forEach(function (key, index) {
+      var fig = figures[index];
+      cards[key] = fig ? Array.prototype.map.call(fig.querySelectorAll("img"), function (img) {
+        return img.getAttribute("src");
+      }) : [];
+    });
+    return cards;
+  }
+
+  function setupPageEditor(data) {
+    if (pageId() === "admin.html" || document.getElementById("edit-bar")) return;
+    fetch("/api/admin/session", { cache: "no-store" })
+      .then(function (res) { return res.json(); })
+      .then(function (session) {
+        if (!session || !session.ok) return;
+        buildEditor(data || {});
+      })
+      .catch(function () {});
+  }
+
+  function buildEditor(data) {
+    markFields();
+    var editing = false;
+    var dirty = false;
+    var titles = {
+      "index.html": "Home",
+      "coffee.html": "Coffee",
+      "thrift.html": "Thrift",
+      "studio-rental.html": "Studio",
+      "about.html": "About"
+    };
+
+    var bar = document.createElement("div");
+    bar.className = "edit-bar";
+    bar.id = "edit-bar";
+    bar.innerHTML = '<div><strong class="edit-bar-title"></strong><p class="edit-bar-note"></p></div><div class="edit-bar-actions"><button type="button" class="btn btn-primary" id="edit-toggle">Edit this page</button><button type="button" class="btn btn-ghost" id="edit-save" hidden>Save</button><a class="btn btn-ghost" href="admin.html">All pages</a></div>';
+    document.body.appendChild(bar);
+    bar.querySelector(".edit-bar-title").textContent = titles[pageId()] || "This page";
+
+    var pop = document.createElement("div");
+    pop.className = "edit-pop";
+    pop.hidden = true;
+    pop.innerHTML = '<p class="edit-pop-label"></p><input type="text" id="edit-pop-text" maxlength="600"><label class="edit-pop-file">Upload a photo<input type="file" id="edit-pop-file" accept="image/jpeg,image/png,image/webp,image/gif"></label><select id="edit-pop-library" aria-label="Choose an existing photo"></select>';
+    document.body.appendChild(pop);
+    var popText = pop.querySelector("#edit-pop-text");
+    var popFile = pop.querySelector("#edit-pop-file");
+    var popLibrary = pop.querySelector("#edit-pop-library");
+    var popLabel = pop.querySelector(".edit-pop-label");
+    var activeField = null;
+    var activeImage = null;
+
+    popLibrary.replaceChildren();
+    var firstOption = document.createElement("option");
+    firstOption.value = "";
+    firstOption.textContent = "Or choose an existing photo";
+    popLibrary.appendChild(firstOption);
+    LIBRARY.forEach(function (item) {
+      var option = document.createElement("option");
+      option.value = item[0];
+      option.textContent = item[1];
+      popLibrary.appendChild(option);
+    });
+    ((data && data.uploads) || []).forEach(function (item) {
+      var option = document.createElement("option");
+      option.value = item.url;
+      option.textContent = item.name;
+      popLibrary.appendChild(option);
+    });
+
+    function note(message) {
+      bar.querySelector(".edit-bar-note").textContent = message || "";
+    }
+
+    function langNote() {
+      note(pageLang() === "es"
+        ? "Editing Spanish. Switch to English to change the English words."
+        : "Editing English. Tap Español to change the Spanish words.");
+    }
+
+    function setEditing(next) {
+      editing = next;
+      document.body.classList.toggle("is-editing", next);
+      bar.querySelector("#edit-toggle").textContent = next ? "Done" : "Edit this page";
+      bar.querySelector("#edit-save").hidden = !next;
+      document.querySelectorAll("[data-edit-key]").forEach(function (el) {
+        if (!el.children.length) el.contentEditable = next ? "plaintext-only" : "false";
+      });
+      var strip = document.querySelector(".strip-list");
+      if (strip) {
+        strip.querySelectorAll("li").forEach(function (li) {
+          li.contentEditable = next ? "plaintext-only" : "false";
+        });
+      }
+      pop.hidden = true;
+      if (next) langNote();
+      else note("");
+    }
+
+    bar.querySelector("#edit-toggle").addEventListener("click", function () {
+      if (editing && dirty && !window.confirm("Leave without saving?")) return;
+      if (editing) dirty = false;
+      setEditing(!editing);
+    });
+
+    document.addEventListener("input", function (event) {
+      if (!editing) return;
+      var field = event.target.closest("[data-edit-key]");
+      var stripItem = event.target.closest(".strip-list li");
+      if (field) {
+        snapshot(field);
+        dirty = true;
+      }
+      if (stripItem) {
+        snapshot(stripItem);
+        syncStripTwin(stripItem);
+        dirty = true;
+      }
+    });
+
+    if (langBtn) {
+      langBtn.addEventListener("click", function () {
+        document.querySelectorAll("[data-edit-key], .strip-list li").forEach(function (el) {
+          snapshot(el);
+          if (el.dataset.baseEn) el.dataset.en = el.dataset.baseEn;
+          if (el.dataset.baseEs) el.dataset.es = el.dataset.baseEs;
+        });
+        window.setTimeout(function () {
+          if (editing) langNote();
+        }, 0);
+      }, true);
+    }
+
+    document.addEventListener("click", function (event) {
+      if (!editing || event.target.closest(".edit-bar, .edit-pop")) return;
+      if (event.target.closest("main a")) event.preventDefault();
+      var image = event.target.closest("main img");
+      if (image) {
+        event.preventDefault();
+        activeImage = image;
+        activeField = null;
+        popLabel.textContent = "Replace this photo";
+        popText.hidden = true;
+        popFile.parentElement.hidden = false;
+        popLibrary.hidden = false;
+        popLibrary.value = "";
+        pop.hidden = false;
+        return;
+      }
+      var field = event.target.closest("[data-edit-key]");
+      if (field && field.children.length) {
+        activeField = field;
+        activeImage = null;
+        popLabel.textContent = pageLang() === "es" ? "Spanish text" : "English text";
+        popText.hidden = false;
+        popText.value = ownText(field);
+        popFile.parentElement.hidden = true;
+        popLibrary.hidden = true;
+        pop.hidden = false;
+        popText.focus();
+      } else {
+        pop.hidden = true;
+      }
+    }, true);
+
+    popText.addEventListener("input", function () {
+      if (!activeField) return;
+      setOwnText(activeField, popText.value);
+      snapshot(activeField);
+      dirty = true;
+    });
+
+    popLibrary.addEventListener("change", function () {
+      if (!activeImage || !popLibrary.value) return;
+      setImageSrc(activeImage, popLibrary.value);
+      dirty = true;
+      pop.hidden = true;
+    });
+
+    popFile.addEventListener("change", function () {
+      var file = popFile.files && popFile.files[0];
+      popFile.value = "";
+      if (!file || !activeImage) return;
+      note("Uploading…");
+      fetch("/api/upload", {
+        method: "POST",
+        headers: {
+          "Content-Type": file.type || "application/octet-stream",
+          "X-Filename": file.name
+        },
+        body: file
+      })
+        .then(function (res) { return res.json().then(function (body) { return { ok: res.ok, body: body }; }); })
+        .then(function (result) {
+          if (!result.ok) throw new Error(result.body.error || "Upload failed.");
+          setImageSrc(activeImage, result.body.url);
+          dirty = true;
+          note("Photo added. Save to keep it.");
+          pop.hidden = true;
+        })
+        .catch(function (error) {
+          note(error.message);
+        });
+    });
+
+    bar.querySelector("#edit-save").addEventListener("click", function () {
+      document.querySelectorAll("[data-edit-key], .strip-list li").forEach(snapshot);
+      var texts = {};
+      document.querySelectorAll("[data-edit-key]").forEach(function (el) {
+        texts[el.dataset.editKey] = {
+          en: el.dataset.baseEn || ownText(el),
+          es: el.dataset.baseEs || ""
+        };
+      });
+      var images = {};
+      document.querySelectorAll("[data-img-key]").forEach(function (img) {
+        images[img.dataset.imgKey] = img.getAttribute("src");
+      });
+      var payload = { page: pageId(), texts: texts, images: images };
+      if (pageId() === "index.html") {
+        var strip = readStrip();
+        var cards = readCards();
+        if (strip) payload.strip = strip;
+        if (cards) payload.cards = cards;
+      }
+      note("Saving…");
+      fetch("/api/site-content", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      })
+        .then(function (res) { return res.json().then(function (body) { return { ok: res.ok, body: body }; }); })
+        .then(function (result) {
+          if (!result.ok) throw new Error(result.body.error || "Could not save.");
+          dirty = false;
+          note("Saved. This page is updated.");
+        })
+        .catch(function (error) {
+          note(error.message);
+        });
     });
   }
 
