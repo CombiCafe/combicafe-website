@@ -1,5 +1,5 @@
 // Cloudflare Pages Function: POST /api/studio-inquiry
-// Sends a formatted HTML email via Resend.
+// Sends a formatted HTML email via Resend with calendar link + .ics attachment.
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -29,6 +29,8 @@ export async function onRequestPost(context) {
   }
 
   const subject = `Studio booking request — ${escapeHtml(name)} on ${escapeHtml(date)}`;
+  const hoursNum = Number(hours) || 1;
+  const calendar = buildCalendar({ name, email, phone, date, hours: hoursNum, project, occasion });
 
   const text = [
     "New studio inquiry from the Combi Cafe website",
@@ -40,6 +42,8 @@ export async function onRequestPost(context) {
     `Hours needed: ${hours}`,
     `Project type: ${project}`,
     `Occasion: ${occasion || "—"}`,
+    "",
+    "Add to calendar: " + calendar.googleUrl,
     "",
     "Reply directly to this email to reach the customer.",
   ].join("\n");
@@ -77,6 +81,11 @@ export async function onRequestPost(context) {
                 <tr><td style="padding:8px 0;color:#666;vertical-align:top;">Occasion</td><td style="padding:8px 0;white-space:pre-wrap;">${escapeHtml(occasion || "—")}</td></tr>
               </table>
 
+              <p style="margin:28px 0 16px;text-align:center;">
+                <a href="${calendar.googleUrl}" target="_blank" style="display:inline-block;background:#aa1110;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:8px;font-size:15px;font-weight:500;">Add to calendar</a>
+              </p>
+              <p style="margin:0;font-size:13px;color:#888;text-align:center;">Or open the attached .ics file (works with Apple Calendar, Outlook, and others).</p>
+
               <p style="margin:28px 0 0;font-size:14px;color:#666;">Reply directly to this email to reach the customer.</p>
             </td>
           </tr>
@@ -92,6 +101,8 @@ export async function onRequestPost(context) {
 </body>
 </html>`.trim();
 
+  const icsBase64 = btoa(unescape(encodeURIComponent(calendar.ics)));
+
   const resendRes = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -105,6 +116,12 @@ export async function onRequestPost(context) {
       subject,
       html,
       text,
+      attachments: [
+        {
+          filename: "studio-booking.ics",
+          content: icsBase64,
+        },
+      ],
     }),
   });
 
@@ -115,6 +132,61 @@ export async function onRequestPost(context) {
   }
 
   return Response.json({ ok: true });
+}
+
+function buildCalendar({ name, email, phone, date, hours, project, occasion }) {
+  const [y, m, d] = date.split("-").map(Number);
+  const start = new Date(Date.UTC(y, m - 1, d, 16, 0, 0));
+  const end = new Date(start.getTime() + hours * 60 * 60 * 1000);
+
+  const fmt = (dt) => dt.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const startStr = fmt(start);
+  const endStr = fmt(end);
+  const title = `Studio: ${name} (${project})`;
+  const details = [
+    `Name: ${name}`,
+    `Email: ${email}`,
+    `Phone: ${phone || "—"}`,
+    `Hours: ${hours}`,
+    `Project: ${project}`,
+    `Occasion: ${occasion || "—"}`,
+  ].join("\n");
+  const location = "Combi Cafe, 1622 Pecan Blvd, McAllen, TX 78501";
+
+  const ics = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Combi Cafe//Studio Inquiry//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:${Date.now()}-${Math.random().toString(36).slice(2)}@combicafe.com`,
+    `DTST&amp;:${fmt(new Date())}`,
+    `DTSTART:${startStr}`,
+    `DTEND:${endStr}`,
+    `SUMMARY:${escapeIcs(title)}`,
+    `DESCRIPTION:${escapeIcs(details)}`,
+    `LOCATION:${escapeIcs(location)}`,
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+
+  const googleUrl =
+    "https://calendar.google.com/calendar/render?action=TEMPLATE" +
+    `&text=${encodeURIComponent(title)}` +
+    `&dates=${startStr}/${endStr}` +
+    `&details=${encodeURIComponent(details.replace(/\\n/g, "\n"))}` +
+    `&location=${encodeURIComponent(location)}`;
+
+  return { ics, googleUrl };
+}
+
+function escapeIcs(str) {
+  return String(str)
+    .replace(/\\/g, "\\\\")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,")
+    .replace(/\n/g, "\\n");
 }
 
 function escapeHtml(str) {
