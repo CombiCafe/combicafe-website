@@ -432,9 +432,9 @@
   ];
 
   function pageId() {
-    var name = location.pathname.split("/").filter(Boolean).pop() || "index.html";
-    if (name.indexOf(".") === -1) return "index.html";
-    return name;
+    var part = location.pathname.split("/").filter(Boolean).pop() || "index.html";
+    if (part.indexOf(".") === -1) return part === "index" ? "index.html" : part + ".html";
+    return part;
   }
 
   function pageLang() {
