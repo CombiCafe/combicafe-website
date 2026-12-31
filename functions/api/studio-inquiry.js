@@ -1,6 +1,5 @@
 // Cloudflare Pages Function: POST /api/studio-inquiry
-// Expects JSON: { name, email, phone, date, hours, project }
-// Requires env var RESEND_API_KEY and optionally STUDIO_INQUIRY_TO (defaults to a placeholder)
+// Sends a formatted HTML email via Resend.
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -14,7 +13,6 @@ export async function onRequestPost(context) {
 
   const { name, email, phone, date, hours, project, company } = body;
 
-  // Honeypot
   if (company) {
     return Response.json({ ok: true });
   }
@@ -30,17 +28,67 @@ export async function onRequestPost(context) {
     return Response.json({ error: "Email not configured" }, { status: 500 });
   }
 
-  const subject = `Studio booking request — ${name} on ${date}`;
+  const subject = `Studio booking request — ${escapeHtml(name)} on ${escapeHtml(date)}`;
+
   const text = [
-    `New studio inquiry from the website`,
-    ``,
+    "New studio inquiry from the Combi Cafe website",
+    "",
     `Name: ${name}`,
     `Email: ${email}`,
     `Phone: ${phone || "—"}`,
-    `Date: ${date}`,
-    `Hours: ${hours}`,
+    `Preferred date: ${date}`,
+    `Hours needed: ${hours}`,
     `Project type: ${project}`,
+    "",
+    "Reply directly to this email to reach the customer.",
   ].join("\n");
+
+  const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;padding:0;background:#f7f1e4;font-family:Georgia,serif;color:#1e1a16;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f7f1e4;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table width="100%" style="max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.06);">
+          <tr>
+            <td style="background:#aa1110;padding:24px 32px;text-align:center;">
+              <h1 style="margin:0;color:#ffffff;font-size:22px;font-weight:500;letter-spacing:0.5px;">Combi Cafe</h1>
+              <p style="margin:6px 0 0;color:#f7f1e4;font-size:14px;">Studio booking request</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:32px;">
+              <p style="margin:0 0 20px;font-size:16px;line-height:1.5;">A new studio inquiry just came in from the website.</p>
+
+              <table width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;line-height:1.6;">
+                <tr><td style="padding:8px 0;border-bottom:1px solid #eee;width:140px;color:#666;">Name</td><td style="padding:8px 0;border-bottom:1px solid #eee;"><strong>${escapeHtml(name)}</strong></td></tr>
+                <tr><td style="padding:8px 0;border-bottom:1px solid #eee;color:#666;">Email</td><td style="padding:8px 0;border-bottom:1px solid #eee;"><a href="mailto:${escapeHtml(email)}" style="color:#aa1110;">${escapeHtml(email)}</a></td></tr>
+                <tr><td style="padding:8px 0;border-bottom:1px solid #eee;color:#666;">Phone</td><td style="padding:8px 0;border-bottom:1px solid #eee;">${escapeHtml(phone || "—")}</td></tr>
+                <tr><td style="padding:8px 0;border-bottom:1px solid #eee;color:#666;">Preferred date</td><td style="padding:8px 0;border-bottom:1px solid #eee;">${escapeHtml(date)}</td></tr>
+                <tr><td style="padding:8px 0;border-bottom:1px solid #eee;color:#666;">Hours needed</td><td style="padding:8px 0;border-bottom:1px solid #eee;">${escapeHtml(String(hours))}</td></tr>
+                <tr><td style="padding:8px 0;color:#666;">Project type</td><td style="padding:8px 0;">${escapeHtml(project)}</td></tr>
+              </table>
+
+              <p style="margin:28px 0 0;font-size:14px;color:#666;">Reply directly to this email to reach the customer.</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="background:#f7f1e4;padding:16px 32px;text-align:center;font-size:12px;color:#888;">
+              Combi Cafe · McAllen, Texas
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`.trim();
 
   const resendRes = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -53,6 +101,7 @@ export async function onRequestPost(context) {
       to: [to],
       reply_to: email,
       subject,
+      html,
       text,
     }),
   });
@@ -64,4 +113,12 @@ export async function onRequestPost(context) {
   }
 
   return Response.json({ ok: true });
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&")
+    .replace(/</g, "<")
+    .replace(/>/g, ">")
+    .replace(/"/g, """);
 }
