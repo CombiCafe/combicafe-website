@@ -484,6 +484,10 @@
     });
   }
 
+  function oneEmail(value) {
+    return String(value || "").replace(/(combicafergv@gmail\.com)(?:[\s.]*\1)+/gi, "$1");
+  }
+
   function applyPageEdits(content) {
     markFields();
     if (!content || !content.pages) return;
@@ -492,11 +496,15 @@
     document.querySelectorAll("[data-edit-key]").forEach(function (el) {
       var saved = page.texts && page.texts[el.dataset.editKey];
       if (!saved) return;
-      el.dataset.baseEn = saved.en || "";
-      el.dataset.baseEs = saved.es || "";
-      if (saved.en) el.dataset.en = saved.en;
-      if (saved.es) el.dataset.es = saved.es;
-      setOwnText(el, pageLang() === "es" && saved.es ? saved.es : (saved.en || saved.es));
+      var en = oneEmail(saved.en || "");
+      var es = oneEmail(saved.es || "");
+      el.dataset.baseEn = en;
+      el.dataset.baseEs = es;
+      if (en) el.dataset.en = en;
+      if (es) el.dataset.es = es;
+      var next = pageLang() === "es" && es ? es : (en || es);
+      if (/combicafergv@gmail\.com/i.test(next)) el.textContent = next;
+      else setOwnText(el, next);
     });
     document.querySelectorAll("[data-img-key]").forEach(function (img) {
       var src = page.images && page.images[img.dataset.imgKey];
@@ -768,8 +776,8 @@
       var texts = {};
       document.querySelectorAll("[data-edit-key]").forEach(function (el) {
         texts[el.dataset.editKey] = {
-          en: el.dataset.baseEn || ownText(el),
-          es: el.dataset.baseEs || ""
+          en: oneEmail(el.dataset.baseEn || ownText(el)),
+          es: oneEmail(el.dataset.baseEs || "")
         };
       });
       var images = {};
