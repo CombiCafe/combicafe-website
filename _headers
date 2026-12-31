@@ -1,0 +1,11 @@
+/script.js
+  Cache-Control: public, max-age=60, must-revalidate
+
+/admin.js
+  Cache-Control: public, max-age=60, must-revalidate
+
+/admin.css
+  Cache-Control: public, max-age=60, must-revalidate
+
+/api/*
+  Cache-Control: no-store
