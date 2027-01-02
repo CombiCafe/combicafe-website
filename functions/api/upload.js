@@ -1,4 +1,5 @@
 import { json, requireAuth } from "../_auth.js";
+import { assertSameOrigin } from "../_guard.js";
 
 const MAX_BYTES = 3500000;
 
@@ -24,6 +25,8 @@ function safeName(value) {
 }
 
 export async function onRequestPost(context) {
+  const blocked = assertSameOrigin(context.request);
+  if (blocked) return blocked;
   const denied = await requireAuth(context);
   if (denied) return denied;
   const kv = context.env.SITE;

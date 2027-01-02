@@ -1,4 +1,5 @@
 import { json, requireAuth } from "../_auth.js";
+import { assertSameOrigin } from "../_guard.js";
 
 const CARD_KEYS = ["coffee", "thrift", "studio", "about"];
 const PAGES = new Set(["index.html", "coffee.html", "thrift.html", "studio-rental.html", "about.html"]);
@@ -108,6 +109,8 @@ export async function onRequestGet(context) {
 }
 
 export async function onRequestPut(context) {
+  const blocked = assertSameOrigin(context.request);
+  if (blocked) return blocked;
   const denied = await requireAuth(context);
   if (denied) return denied;
   const kv = context.env.SITE;

@@ -1,3 +1,6 @@
 User-agent: *
 Disallow: /admin.html
+Disallow: /admin
 Disallow: /api/admin/
+
+Sitemap: https://combicafe.com/sitemap.xml

@@ -925,16 +925,42 @@
       hours: Number(data.get("hours") || 0),
       project: String(data.get("project") || ""),
       occasion: String(data.get("occasion") || "").trim(),
-      company: String(data.get("company") || "")
+      company: String(data.get("company") || ""),
+      turnstile: turnstileToken()
     };
   }
+
+  function turnstileToken() {
+    var input = form.querySelector("[name='cf-turnstile-response']");
+    return input ? String(input.value || "") : "";
+  }
+
+  var turnstileBox = document.getElementById("turnstile-box");
+  fetch("/api/studio-inquiry", { headers: { Accept: "application/json" }, cache: "no-store" })
+    .then(function (res) { return res.ok ? res.json() : null; })
+    .then(function (data) {
+      if (!data || !data.siteKey || !turnstileBox) return;
+      var script = document.createElement("script");
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.async = true;
+      script.onload = function () {
+        if (!window.turnstile) return;
+        turnstileBox.hidden = false;
+        window.turnstile.render(turnstileBox, { sitekey: data.siteKey });
+      };
+      document.head.appendChild(script);
+    })
+    .catch(function () {});
 
   form.addEventListener("submit", function (event) {
     event.preventDefault();
     showStatus("", "");
 
     // Honeypot: real visitors never see or fill this field.
-    if (form.elements.company && form.elements.company.value) return;
+    if (form.elements.company && form.elements.company.value) {
+      showStatus(t().sendError, "error");
+      return;
+    }
 
     var firstInvalid = null;
     Object.keys(rules).forEach(function (name) {
@@ -948,6 +974,11 @@
       return;
     }
 
+    if (turnstileBox && !turnstileBox.hidden && !turnstileToken()) {
+      showStatus(pageLang() === "es" ? "Completa la verificación y vuelve a enviar." : "Complete the spam check, then send it again.", "error");
+      return;
+    }
+
     var endpoint = form.getAttribute("data-endpoint") || DEFAULT_ENDPOINT;
     var payload = buildPayload();
     setSending(true);
@@ -958,8 +989,10 @@
       body: JSON.stringify(payload)
     })
       .then(function (response) {
-        if (!response.ok) throw new Error("Request failed with status " + response.status);
-        return response;
+        return response.json().catch(function () { return {}; }).then(function (data) {
+          if (!response.ok) throw new Error(data.error || "Request failed");
+          return data;
+        });
       })
       .then(function () {
         form.reset();
@@ -968,8 +1001,9 @@
         });
         showStatus(t().success(payload.name), "success");
       })
-      .catch(function () {
-        showStatus(t().sendError, "error");
+      .catch(function (error) {
+        var message = error && error.message && error.message.length < 180 ? error.message : t().sendError;
+        showStatus(message, "error");
       })
       .then(function () {
         setSending(false);
