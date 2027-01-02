@@ -1,4 +1,5 @@
 import { json, requireAuth } from "../../_auth.js";
+import { assertSameOrigin } from "../../_guard.js";
 
 export async function onRequestGet(context) {
   const id = context.params.id || "";
@@ -18,6 +19,8 @@ export async function onRequestGet(context) {
 }
 
 export async function onRequestDelete(context) {
+  const blocked = assertSameOrigin(context.request);
+  if (blocked) return blocked;
   const denied = await requireAuth(context);
   if (denied) return denied;
   const id = context.params.id || "";

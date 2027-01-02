@@ -1,8 +1,72 @@
 // Cloudflare Pages Function: POST /api/studio-inquiry
-// Sends a formatted HTML email via Resend with calendar link + .ics attachment.
+// Sends one email to the cafe via Resend. Nothing is sent to the visitor.
+
+import { assertSameOrigin, clientIp, rateLimit, verifyTurnstile } from "../_guard.js";
+
+const PROJECTS = new Set([
+  "Portrait",
+  "Product",
+  "Family",
+  "Headshots",
+  "Content or brand",
+  "Music or video",
+  "Other",
+]);
+
+const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+export function validateInquiry(body) {
+  const name = clean(body.name, 80);
+  const email = clean(body.email, 120).toLowerCase();
+  const phone = clean(body.phone, 30);
+  const date = clean(body.date, 10);
+  const project = clean(body.project, 40);
+  const occasion = clean(body.occasion, 600);
+  const hours = Number(body.hours);
+  const company = clean(body.company, 200);
+
+  if (company) return { error: "Could not send that request." };
+  if (name.length < 2) return { error: "Enter your name." };
+  if (!EMAIL_OK.test(email)) return { error: "Enter a valid email address." };
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length < 10 || digits.length > 15) return { error: "Enter a phone number with an area code." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !futureEnough(date)) return { error: "Choose today or a later date." };
+  if (!Number.isInteger(hours) || hours < 1 || hours > 12) return { error: "Enter 1 to 12 hours." };
+  if (!PROJECTS.has(project)) return { error: "Choose a project type." };
+
+  return { value: { name, email, phone, date, hours, project, occasion } };
+}
+
+function clean(value, max) {
+  return String(value || "")
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+}
+
+function futureEnough(date) {
+  const today = new Date();
+  const start = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+  const picked = Date.parse(date + "T00:00:00Z");
+  if (Number.isNaN(picked)) return false;
+  const latest = start + 366 * 2 * 24 * 60 * 60 * 1000;
+  return picked >= start - 24 * 60 * 60 * 1000 && picked <= latest;
+}
+
+export async function onRequestGet(context) {
+  return Response.json(
+    { siteKey: context.env.TURNSTILE_SITE_KEY || "" },
+    { headers: { "Cache-Control": "no-store" } }
+  );
+}
 
 export async function onRequestPost(context) {
   const { request, env } = context;
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
+  const limited = await rateLimit(clientIp(request), "inquiry-ip", 5, 60 * 60);
+  if (limited) return limited;
 
   let body;
   try {
@@ -11,15 +75,17 @@ export async function onRequestPost(context) {
     return Response.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  const { name, email, phone, date, hours, project, occasion, company } = body;
-
-  if (company) {
-    return Response.json({ ok: true });
+  const turnstile = await verifyTurnstile(request, env, body.turnstile);
+  if (!turnstile.ok) {
+    return Response.json({ error: "The spam check did not pass. Try again." }, { status: 400 });
   }
 
-  if (!name || !email || !date || !hours || !project) {
-    return Response.json({ error: "Missing required fields" }, { status: 400 });
-  }
+  const parsed = validateInquiry(body);
+  if (parsed.error) return Response.json({ error: parsed.error }, { status: 400 });
+  const { name, email, phone, date, hours, project, occasion } = parsed.value;
+
+  const emailLimited = await rateLimit(email, "inquiry-email", 3, 24 * 60 * 60);
+  if (emailLimited) return emailLimited;
 
   const to = env.STUDIO_INQUIRY_TO || "studio@combicafe.com";
   const from = env.RESEND_FROM || "Combi Cafe <bookings@combicafe.com>";

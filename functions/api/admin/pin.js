@@ -1,4 +1,5 @@
 import { adminEmail, json, makePin } from "../../_auth.js";
+import { assertSameOrigin, clientIp, rateLimit } from "../../_guard.js";
 
 async function recentlySent() {
   try {
@@ -23,7 +24,11 @@ async function markSent() {
 }
 
 export async function onRequestPost(context) {
-  const { env } = context;
+  const { env, request } = context;
+  const blocked = assertSameOrigin(request);
+  if (blocked) return blocked;
+  const limited = await rateLimit(clientIp(request), "admin-pin", 3, 60 * 60);
+  if (limited) return limited;
   const secret = env.RESEND_API_KEY;
   if (!secret) return json({ error: "Email is not configured yet." }, 500);
 

@@ -1,6 +1,13 @@
 import { json, pinMatches, sessionCookie, signSession } from "../../_auth.js";
+import { assertSameOrigin, clientIp, rateLimit } from "../../_guard.js";
+
+const SESSION_SECONDS = 4 * 60 * 60;
 
 export async function onRequestPost(context) {
+  const blocked = assertSameOrigin(context.request);
+  if (blocked) return blocked;
+  const limited = await rateLimit(clientIp(context.request), "admin-guess", 8, 15 * 60);
+  if (limited) return limited;
   const secret = context.env.RESEND_API_KEY;
   if (!secret) return json({ error: "Email is not configured yet." }, 500);
 
@@ -17,9 +24,9 @@ export async function onRequestPost(context) {
     return json({ error: "That PIN does not match. Request a new one and use the newest email." }, 401);
   }
 
-  const exp = String(Date.now() + 12 * 60 * 60 * 1000);
+  const exp = String(Date.now() + SESSION_SECONDS * 1000);
   const token = await signSession(secret, exp);
   return json({ ok: true }, 200, {
-    "Set-Cookie": sessionCookie(token, 12 * 60 * 60),
+    "Set-Cookie": sessionCookie(token, SESSION_SECONDS),
   });
 }
